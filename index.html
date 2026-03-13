@@ -985,8 +985,8 @@
         state.answerInputs.push(inp);
       }
 
-      // Focus the leftmost answer box
-      state.answerInputs[0].focus();
+      // Focus the rightmost answer box (ones place) — typing flows right-to-left
+      state.answerInputs[state.answerInputs.length - 1].focus();
     }
 
 
@@ -996,9 +996,9 @@
 
     /**
      * Keydown for answer input boxes.
-     * - Digits: accept, auto-advance right
-     * - Backspace: clear current cell; if already empty, move left
-     * - ArrowLeft / ArrowRight: navigate between cells
+     * - Digits: overwrite any existing digit, then auto-advance LEFT (ones → tens → hundreds)
+     * - Backspace: clear current cell; if already empty, move right (back toward ones)
+     * - ArrowLeft / ArrowRight: explicit navigation between cells
      * - Enter: submit
      */
     function handleAnswerKeydown(e, idx) {
@@ -1011,9 +1011,10 @@
           e.preventDefault();
           if (inputs[idx].value !== '') {
             inputs[idx].value = '';
-          } else if (idx > 0) {
-            inputs[idx - 1].value = '';
-            inputs[idx - 1].focus();
+          } else if (idx < inputs.length - 1) {
+            // Flow is right-to-left, so "back" on empty means move right toward ones
+            inputs[idx + 1].value = '';
+            inputs[idx + 1].focus();
           }
           break;
         case 'ArrowLeft':
@@ -1028,8 +1029,13 @@
           document.getElementById('btn-submit').click();
           break;
         default:
-          // Block non-digit keys (letters, symbols, etc.)
-          if (!/^\d$/.test(e.key) && !['Tab'].includes(e.key)) {
+          if (/^\d$/.test(e.key)) {
+            // Clear any existing digit first so maxLength=1 doesn't block
+            // the incoming character. The 'input' event then fires normally
+            // and handleAnswerInput advances focus to the next cell on the left.
+            inputs[idx].value = '';
+          } else if (!['Tab'].includes(e.key)) {
+            // Block all non-digit, non-Tab keys
             e.preventDefault();
           }
       }
@@ -1037,13 +1043,14 @@
 
     /**
      * Input event for answer boxes: strip non-digits, keep last char,
-     * auto-advance to the next cell.
+     * auto-advance LEFT to the next cell (ones → tens → hundreds).
      */
     function handleAnswerInput(inp, idx) {
       if (state.answered) { inp.value = ''; return; }
       inp.value = inp.value.replace(/\D/g, '').slice(-1);
-      if (inp.value !== '' && idx < state.answerInputs.length - 1) {
-        state.answerInputs[idx + 1].focus();
+      // Move left after each digit entry (right-to-left flow)
+      if (inp.value !== '' && idx > 0) {
+        state.answerInputs[idx - 1].focus();
       }
     }
 
