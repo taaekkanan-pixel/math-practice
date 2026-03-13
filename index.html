@@ -208,6 +208,27 @@
       width: 0%;
     }
 
+    /* Home button — visible during gameplay, sits in the meta-row */
+    .btn-home {
+      font-family: var(--font-ui);
+      font-weight: 800;
+      font-size: .82rem;
+      padding: 6px 13px;
+      border: 2px solid var(--border);
+      border-radius: 50px;
+      background: var(--card);
+      color: var(--muted);
+      cursor: pointer;
+      transition: border-color .18s, color .18s, box-shadow .18s;
+      white-space: nowrap;
+      line-height: 1;
+    }
+    .btn-home:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      box-shadow: 0 2px 10px rgba(91,127,250,.18);
+    }
+
     /* Question counter + live score */
     .meta-row {
       display: flex;
@@ -277,24 +298,24 @@
       height: var(--carry-sz);
     }
 
-    /* Editable carry circle */
+    /* Editable carry / borrow circle */
     .carry-input {
       grid-row: 1;          /* always row 1 */
-      width:  var(--carry-sz);
+      /* Wide enough for 2 digits but never wider than the digit column itself */
+      width:  min(calc(var(--carry-sz) * 1.8), calc(var(--cell-w) - 4px));
       height: var(--carry-sz);
-      border-radius: 50%;
+      border-radius: 999px;   /* pill shape scales naturally with 2-digit content */
       border: 2px dashed var(--border);
       background: #f4f6ff;
       text-align: center;
       font-family: var(--font-num);
-      font-size: .82rem;
+      font-size: .78rem;
       color: var(--muted);
       outline: none;
-      padding: 0;
+      padding: 0 4px;
       /* centre within the cell column */
       justify-self: center;
       transition: border-color .18s, box-shadow .18s;
-      /* prevent text cursor showing up weirdly */
       caret-color: var(--primary);
     }
     .carry-input:focus {
@@ -302,6 +323,28 @@
       border-style: solid;
       box-shadow: 0 0 0 3px rgba(91,127,250,.18);
       color: var(--text);
+    }
+
+    /*
+      Subtraction borrow: red strikethrough on the TOP digit cell (minuend, row 2).
+      Applied via JS by toggling .borrow-active on the .digit-cell in row 2.
+      Note: position:relative is on the base .digit-cell rule, so ::after
+      always has a containing block — no layout shift on class toggle.
+    */
+    .digit-cell.borrow-active {
+      color: var(--red);
+    }
+    .digit-cell.borrow-active::after {
+      content: '';
+      position: absolute;
+      left: 10%;
+      right: 10%;
+      top: 50%;
+      height: 2.5px;
+      background: var(--red);
+      border-radius: 2px;
+      transform: translateY(-50%);
+      pointer-events: none;
     }
 
     /* ── Operand rows (top number & bottom number) ───────────── */
@@ -329,6 +372,7 @@
 
     /* Static digit display cell */
     .digit-cell {
+      position: relative;   /* needed so borrow ::after pseudo-element positions correctly */
       width:  var(--cell-w);
       height: var(--cell-h);
       border: 2.5px solid var(--border);
@@ -557,9 +601,10 @@
       <div class="progress-fill" id="progress-fill"></div>
     </div>
 
-    <!-- Question counter & live score -->
+    <!-- Question counter, home button & live score -->
     <div class="meta-row">
       <span id="q-label">Question 1 of 10</span>
+      <button class="btn-home" id="btn-home">🏠 Home</button>
       <div class="score-badge">
         <span><span class="dot dot-green"></span><span id="live-correct">0</span></span>
         <span><span class="dot dot-red"></span><span id="live-wrong">0</span></span>
@@ -703,8 +748,9 @@
       cols:         0,          // number of digit columns in the layout
 
       // DOM references rebuilt each question
-      answerInputs: [],         // ordered left-to-right
-      carryInputs:  [],         // ordered left-to-right
+      answerInputs:  [],  // ordered left-to-right
+      carryInputs:   [],  // ordered left-to-right
+      topDigitCells: [],  // row-2 (minuend) digit cells, left-to-right — borrow strikethrough target
     };
 
 
@@ -816,35 +862,68 @@
 
       state.answerInputs = [];
       state.carryInputs  = [];
+      state.topDigitCells = [];
 
-      /* ── ROW 1: Carry inputs ──────────────────────────────── */
-      // Operator-column spacer
+      /* ── ROW 1: Carry / Borrow inputs ────────────────────────
+         Addition  : skip the rightmost (ones) column — carry only
+                     makes sense from the tens place onward.
+         Subtraction: show all columns, allow 2-digit entry (e.g.
+                     "10" or "11" when borrowing across columns).
+      ──────────────────────────────────────────────────────────── */
       const carryOp = el('div', 'carry-op-spacer');
       carryOp.style.gridColumn = '1';
       carryOp.style.gridRow    = '1';
       grid.appendChild(carryOp);
 
       for (let c = 0; c < cols; c++) {
+        // Addition: no carry circle above the ones column (last column)
+        const isOnesCol      = (c === cols - 1);
+        const skipForAddition = (mode === 'addition' && isOnesCol);
+
+        if (skipForAddition) {
+          // Place an invisible spacer so the grid row still has the right height
+          const spacer = el('div', 'carry-op-spacer');
+          spacer.style.gridColumn = String(c + 2);
+          spacer.style.gridRow    = '1';
+          grid.appendChild(spacer);
+          // Push null so carryInputs index stays aligned with column index
+          state.carryInputs.push(null);
+          continue;
+        }
+
         const inp = el('input', 'carry-input');
         inp.type      = 'text';
         inp.inputMode = 'numeric';
-        inp.maxLength = 1;
+        // Subtraction borrow: up to 2 digits. Addition carry: 1 digit.
+        inp.maxLength = mode === 'subtraction' ? 2 : 1;
         inp.setAttribute('autocomplete', 'off');
-        inp.setAttribute('aria-label', `Carry for column ${c + 1}`);
-        inp.style.gridColumn = String(c + 2); // col 2…cols+1
+        inp.setAttribute('aria-label',
+          mode === 'subtraction' ? `Borrow for column ${c + 1}` : `Carry for column ${c + 1}`);
+        inp.style.gridColumn = String(c + 2);
         inp.style.gridRow    = '1';
 
-        // Carry keyboard: digits only, auto-advance, backspace
         inp.addEventListener('keydown', e => handleCarryKeydown(e, c));
-        inp.addEventListener('input',   () => {
-          inp.value = inp.value.replace(/\D/g, '').slice(-1);
-        });
+
+        if (mode === 'subtraction') {
+          // Subtraction borrow: allow 1–2 digits; update strikethrough on the
+          // bottom digit in the same column whenever value changes.
+          inp.addEventListener('input', () => {
+            inp.value = inp.value.replace(/\D/g, '').slice(0, 2);
+            updateBorrowStrikethrough(c, inp.value);
+          });
+        } else {
+          // Addition carry: single digit only
+          inp.addEventListener('input', () => {
+            inp.value = inp.value.replace(/\D/g, '').slice(-1);
+          });
+        }
 
         grid.appendChild(inp);
         state.carryInputs.push(inp);
       }
 
-      /* ── ROW 2: Top operand (numA) ───────────────────────── */
+      /* ── ROW 2: Top operand (numA) — minuend ────────────────
+         In subtraction, the borrow strikethrough lands here.      */
       const opSpacerA = el('div', 'op-spacer');
       opSpacerA.style.gridColumn = '1';
       opSpacerA.style.gridRow    = '2';
@@ -857,11 +936,13 @@
         cell.style.gridColumn  = String(c + 2);
         cell.style.gridRow     = '2';
         grid.appendChild(cell);
+        // Store reference so borrow handler can strike the correct top digit
+        state.topDigitCells.push(cell);
       }
 
       /* ── ROW 3: Operator + bottom operand (numB) ─────────── */
       const opSymEl = el('div', 'op-sym');
-      opSymEl.textContent    = mode === 'addition' ? '+' : '−';
+      opSymEl.textContent      = mode === 'addition' ? '+' : '−';
       opSymEl.style.gridColumn = '1';
       opSymEl.style.gridRow    = '3';
       grid.appendChild(opSymEl);
@@ -967,32 +1048,51 @@
     }
 
     /**
-     * Keydown for carry input circles.
-     * Same navigation as answer boxes but carries are optional —
-     * pressing Enter/Tab moves to the answer row.
+     * Keydown for carry / borrow input circles.
+     * Navigates only among real inputs (skips null slots in carryInputs).
+     * Pressing Enter jumps to the first answer box.
      */
     function handleCarryKeydown(e, idx) {
       const carries = state.carryInputs;
+
+      // Helper: find nearest real (non-null) carry to the left/right
+      function prevCarry(from) {
+        for (let i = from - 1; i >= 0; i--) { if (carries[i]) return carries[i]; }
+        return null;
+      }
+      function nextCarry(from) {
+        for (let i = from + 1; i < carries.length; i++) { if (carries[i]) return carries[i]; }
+        return null;
+      }
+
       switch (e.key) {
         case 'Backspace':
-          if (carries[idx].value !== '') {
-            carries[idx].value = '';
-            e.preventDefault();
-          } else if (idx > 0) {
-            carries[idx - 1].focus();
-            e.preventDefault();
+          if (carries[idx] && carries[idx].value !== '') {
+            // Delete the last character only (let the browser handle it),
+            // then re-sync the borrow strikethrough with the updated value.
+            // We use setTimeout(0) so the DOM value has updated before we read it.
+            if (state.mode === 'subtraction') {
+              setTimeout(() => {
+                const remaining = carries[idx] ? carries[idx].value : '';
+                updateBorrowStrikethrough(idx, remaining);
+              }, 0);
+            }
+            // Let the browser delete one character naturally — do NOT preventDefault here.
+          } else {
+            // Field is already empty: move focus to the previous carry input
+            const prev = prevCarry(idx);
+            if (prev) { prev.focus(); e.preventDefault(); }
           }
           break;
         case 'ArrowLeft':
           e.preventDefault();
-          if (idx > 0) carries[idx - 1].focus();
+          { const prev = prevCarry(idx); if (prev) prev.focus(); }
           break;
         case 'ArrowRight':
           e.preventDefault();
-          if (idx < carries.length - 1) carries[idx + 1].focus();
+          { const next = nextCarry(idx); if (next) next.focus(); }
           break;
         case 'Enter':
-          // Jump to first answer box
           state.answerInputs[0].focus();
           e.preventDefault();
           break;
@@ -1001,6 +1101,21 @@
             e.preventDefault();
           }
       }
+    }
+
+    /**
+     * Toggle the red strikethrough on the TOP-row (minuend) digit cell for a
+     * given column index. The borrow input sits above that column; striking the
+     * top digit shows the student which number was borrowed from.
+     *
+     * @param {number} colIdx  — 0-based column index (left-to-right)
+     * @param {string} value   — current text of the borrow input
+     */
+    function updateBorrowStrikethrough(colIdx, value) {
+      const cell = state.topDigitCells[colIdx];
+      if (!cell || cell.classList.contains('empty')) return;
+      // Show strikethrough only when there is a non-empty borrow value
+      cell.classList.toggle('borrow-active', value.trim() !== '');
     }
 
 
@@ -1158,6 +1273,16 @@
     }
 
     document.getElementById('btn-again').addEventListener('click', () => {
+      showScreen('setup-screen');
+    });
+
+    /** Home button — abandon the current round and return to the setup screen. */
+    document.getElementById('btn-home').addEventListener('click', () => {
+      // Reset game state so a fresh round starts cleanly next time
+      state.current  = 0;
+      state.correct  = 0;
+      state.wrong    = 0;
+      state.answered = false;
       showScreen('setup-screen');
     });
 
