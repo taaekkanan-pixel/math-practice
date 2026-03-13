@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Math Practice ✏️</title>
+
+  <!--
+    ╔══════════════════════════════════════════════════════════╗
+    ║  Math Practice — single-file web app                    ║
+    ║  Works locally (open in browser) and on GitHub Pages.   ║
+    ║  No build tools · No frameworks · Google Fonts only     ║
+    ╚══════════════════════════════════════════════════════════╝
+  -->
+
+  <!-- Google Fonts: Nunito (UI text) + Fredoka One (display / numbers) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Fredoka+One&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ================================================================
+       CSS CUSTOM PROPERTIES  (design tokens — change here to retheme)
+    ================================================================ */
+    :root {
+      /* Palette */
+      --bg:         #eef2ff;
+      --card:       #ffffff;
+      --primary:    #5b7ffa;
+      --primary-dk: #3a5de8;
+      --accent:     #ff9f43;
+      --accent-dk:  #e08c2e;
+      --green:      #3dba6f;
+      --green-lt:   #e6f9ee;
+      --red:        #f75c5c;
+      --red-lt:     #fff0f0;
+      --text:       #1e2a5e;
+      --muted:      #7c87bf;
+      --border:     #cdd5f8;
+      --shadow:     0 6px 28px rgba(91,127,250,.13);
+
+      /* Sizing — column math cells */
+      --cell-w:     52px;   /* width  of every digit / answer cell  */
+      --cell-h:     60px;   /* height of every digit / answer cell  */
+      --carry-sz:   30px;   /* diameter of carry circles            */
+      --col-gap:    8px;    /* horizontal gap between columns       */
+      --op-w:       40px;   /* width of operator column             */
+
+      /* Misc */
+      --radius:     18px;
+      --font-ui:    'Nunito', sans-serif;
+      --font-num:   'Fredoka One', cursive;
+    }
+
+    /* ================================================================
+       RESET & BASE
+    ================================================================ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      min-height: 100%;
+      font-family: var(--font-ui);
+      color: var(--text);
+      overflow-x: hidden;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 28px 16px 60px;
+      background:
+        radial-gradient(ellipse at 12%  8%, #d9e4ff 0%, transparent 50%),
+        radial-gradient(ellipse at 88% 90%, #ffe9d0 0%, transparent 50%),
+        var(--bg);
+    }
+
+    /* ================================================================
+       HEADER
+    ================================================================ */
+    header {
+      text-align: center;
+      margin-bottom: 28px;
+      animation: fadeDown .5s ease both;
+    }
+    header h1 {
+      font-family: var(--font-num);
+      font-size: clamp(1.9rem, 5vw, 2.8rem);
+      color: var(--primary);
+      letter-spacing: .5px;
+    }
+    header p {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: .92rem;
+      margin-top: 3px;
+    }
+
+    /* ================================================================
+       CARD — shared wrapper for all screens
+    ================================================================ */
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 36px 40px;
+      width: 100%;
+      max-width: 540px;
+      animation: fadeUp .4s ease both;
+    }
+
+    /* ================================================================
+       SETUP SCREEN
+    ================================================================ */
+    .setup-section          { margin-bottom: 26px; }
+    .setup-section:last-of-type { margin-bottom: 32px; }
+
+    .section-title {
+      display: block;
+      font-weight: 900;
+      font-size: .78rem;
+      color: var(--primary);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+    }
+
+    /* Pill toggle buttons */
+    .pill-group { display: flex; flex-wrap: wrap; gap: 9px; }
+
+    .pill {
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: .9rem;
+      padding: 9px 20px;
+      border: 2.5px solid var(--border);
+      border-radius: 50px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all .18s ease;
+      user-select: none;
+    }
+    .pill:hover           { border-color: var(--primary); color: var(--primary); }
+    .pill.selected        {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(91,127,250,.35);
+    }
+
+    /* Primary CTA button (Start) */
+    .btn-primary {
+      display: block;
+      width: 100%;
+      padding: 15px;
+      font-family: var(--font-num);
+      font-size: 1.35rem;
+      letter-spacing: .4px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      cursor: pointer;
+      transition: background .18s, transform .13s, box-shadow .18s;
+      box-shadow: 0 6px 20px rgba(91,127,250,.35);
+    }
+    .btn-primary:hover  { background: var(--primary-dk); transform: translateY(-2px); box-shadow: 0 8px 26px rgba(91,127,250,.42); }
+    .btn-primary:active { transform: translateY(0); }
+
+    /* Secondary CTA button (Check / Next / Play Again) */
+    .btn-action {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      font-family: var(--font-num);
+      font-size: 1.25rem;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      cursor: pointer;
+      transition: background .18s, transform .13s, box-shadow .18s;
+      box-shadow: 0 6px 20px rgba(255,159,67,.35);
+    }
+    .btn-action:hover   { background: var(--accent-dk); transform: translateY(-2px); box-shadow: 0 8px 26px rgba(255,159,67,.42); }
+    .btn-action:active  { transform: translateY(0); }
+    .btn-action:disabled { opacity: .45; cursor: not-allowed; transform: none; pointer-events: none; }
+
+    /* ================================================================
+       GAME SCREEN
+    ================================================================ */
+    #game-screen { display: none; }
+
+    /* Progress bar */
+    .progress-wrap {
+      height: 8px;
+      background: var(--border);
+      border-radius: 50px;
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary), #9b7dfa);
+      border-radius: 50px;
+      transition: width .4s ease;
+      width: 0%;
+    }
+
+    /* Question counter + live score */
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      color: var(--muted);
+      font-size: .88rem;
+      margin-bottom: 30px;
+    }
+    .score-badge {
+      background: var(--bg);
+      border-radius: 50px;
+      padding: 5px 14px;
+      display: flex;
+      gap: 14px;
+    }
+    .score-badge span  { display: flex; align-items: center; gap: 5px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .dot-green { background: var(--green); }
+    .dot-red   { background: var(--red);   }
+
+    /* ================================================================
+       COLUMN MATH LAYOUT
+       ─────────────────────────────────────────────────────────────
+       Strategy: use CSS Grid with a fixed column template so that
+       every row — carry, topNumber, bottomNumber, answer — lines up
+       perfectly per digit column.
+
+       Grid template:
+         [op]  [col-1] [col-2] … [col-N]
+
+       The operator cell spans into the "op" track; digit/answer
+       cells each live in one "col" track of width --cell-w.
+    ================================================================ */
+
+    /* Outer centring wrapper */
+    .problem-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 28px;
+    }
+
+    /*
+      .math-grid — the core layout container.
+      --cols is set in JS via a CSS custom property on the element.
+      Each column track is exactly --cell-w wide; gap is --col-gap.
+      The operator column is --op-w wide.
+    */
+    .math-grid {
+      display: grid;
+      /* operator col + N digit cols */
+      grid-template-columns: var(--op-w) repeat(var(--cols, 1), var(--cell-w));
+      column-gap: var(--col-gap);
+      row-gap: 6px;
+      align-items: center;
+    }
+
+    /* ── Carry row ───────────────────────────────────────────── */
+    /*
+      Carry inputs sit in the carry row.
+      The operator cell in this row is just an empty spacer.
+    */
+    .carry-op-spacer {
+      /* occupies the operator column in carry row — invisible */
+      grid-column: 1;
+      height: var(--carry-sz);
+    }
+
+    /* Editable carry circle */
+    .carry-input {
+      grid-row: 1;          /* always row 1 */
+      width:  var(--carry-sz);
+      height: var(--carry-sz);
+      border-radius: 50%;
+      border: 2px dashed var(--border);
+      background: #f4f6ff;
+      text-align: center;
+      font-family: var(--font-num);
+      font-size: .82rem;
+      color: var(--muted);
+      outline: none;
+      padding: 0;
+      /* centre within the cell column */
+      justify-self: center;
+      transition: border-color .18s, box-shadow .18s;
+      /* prevent text cursor showing up weirdly */
+      caret-color: var(--primary);
+    }
+    .carry-input:focus {
+      border-color: var(--primary);
+      border-style: solid;
+      box-shadow: 0 0 0 3px rgba(91,127,250,.18);
+      color: var(--text);
+    }
+
+    /* ── Operand rows (top number & bottom number) ───────────── */
+    .math-row {
+      display: contents; /* each .math-row child participates directly in the grid */
+    }
+
+    /* Operator symbol (+ / −) — spans the operator column, row 3 (bottom operand row) */
+    .op-sym {
+      grid-column: 1;
+      font-family: var(--font-num);
+      font-size: 2rem;
+      color: var(--accent);
+      text-align: center;
+      line-height: 1;
+      justify-self: center;
+      align-self: center;
+    }
+
+    /* Invisible placeholder for operator column in top-number row */
+    .op-spacer {
+      grid-column: 1;
+      height: var(--cell-h);
+    }
+
+    /* Static digit display cell */
+    .digit-cell {
+      width:  var(--cell-w);
+      height: var(--cell-h);
+      border: 2.5px solid var(--border);
+      border-radius: 10px;
+      background: #f4f6ff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-num);
+      font-size: 1.85rem;
+      color: var(--text);
+      justify-self: center;
+    }
+    /* A leading-zero placeholder cell (no number, invisible border) */
+    .digit-cell.empty {
+      border-color: transparent;
+      background: transparent;
+    }
+
+    /* ── Divider rule ─────────────────────────────────────────── */
+    .math-rule {
+      /* spans all columns including operator */
+      grid-column: 1 / -1;
+      border: none;
+      border-top: 3px solid var(--border);
+      margin: 2px 0;
+    }
+
+    /* ── Answer row ───────────────────────────────────────────── */
+    /* Spacer for operator column in answer row */
+    .ans-op-spacer {
+      grid-column: 1;
+      height: var(--cell-h);
+    }
+
+    /* Individual answer digit input */
+    .answer-input {
+      width:  var(--cell-w);
+      height: var(--cell-h);
+      border: 2.5px solid var(--primary);
+      border-radius: 10px;
+      text-align: center;
+      font-family: var(--font-num);
+      font-size: 1.85rem;
+      color: var(--text);
+      background: var(--card);
+      outline: none;
+      justify-self: center;
+      transition: border-color .18s, box-shadow .18s, background .18s;
+      caret-color: transparent; /* hide text caret — single-digit cell */
+    }
+    .answer-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(255,159,67,.22);
+    }
+    /* Post-submit colour states */
+    .answer-input.state-correct {
+      border-color: var(--green) !important;
+      background: var(--green-lt) !important;
+      box-shadow: none !important;
+    }
+    .answer-input.state-wrong {
+      border-color: var(--red)   !important;
+      background: var(--red-lt)  !important;
+      box-shadow: none !important;
+    }
+
+    /* ================================================================
+       FEEDBACK LINE
+    ================================================================ */
+    .feedback-row {
+      min-height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 1.05rem;
+      margin-bottom: 18px;
+    }
+    .feedback-row.correct { color: var(--green); }
+    .feedback-row.wrong   { color: var(--red);   }
+
+    /* ================================================================
+       RESULTS SCREEN
+    ================================================================ */
+    #results-screen {
+      display: none;
+      text-align: center;
+    }
+
+    .trophy     { font-size: 3.6rem; display: block; margin-bottom: 10px; animation: bounceIn .6s ease both .15s; }
+    .res-title  { font-family: var(--font-num); font-size: 1.9rem; color: var(--primary); }
+    .res-sub    { color: var(--muted); font-weight: 600; font-size: .9rem; margin-top: 4px; margin-bottom: 28px; }
+
+    /* Accuracy ring */
+    .ring-wrap {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 24px;
+    }
+    .ring-container {
+      position: relative;
+      width: 108px; height: 108px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .ring-container svg  { position: absolute; top: 0; left: 0; transform: rotate(-90deg); }
+    .ring-pct {
+      font-family: var(--font-num);
+      font-size: 1.55rem;
+      color: var(--primary);
+      position: relative; z-index: 1;
+    }
+
+    /* Stats grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .stat-card {
+      background: var(--bg);
+      border-radius: 14px;
+      padding: 18px 10px;
+    }
+    .stat-card.span2  { grid-column: 1 / -1; }
+    .stat-val   {
+      font-family: var(--font-num);
+      font-size: 2rem;
+      color: var(--primary);
+      line-height: 1.1;
+    }
+    .stat-card.green .stat-val { color: var(--green); }
+    .stat-card.red   .stat-val { color: var(--red);   }
+    .stat-label {
+      font-weight: 700;
+      color: var(--muted);
+      font-size: .78rem;
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      margin-top: 3px;
+    }
+
+    /* ================================================================
+       KEYFRAME ANIMATIONS
+    ================================================================ */
+    @keyframes fadeUp   { from { opacity:0; transform:translateY(18px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes fadeDown { from { opacity:0; transform:translateY(-14px);} to { opacity:1; transform:translateY(0); } }
+    @keyframes bounceIn { 0%{transform:scale(.5);opacity:0} 65%{transform:scale(1.15)} 100%{transform:scale(1);opacity:1} }
+    @keyframes popIn    { 0%{transform:scale(.7);opacity:0} 70%{transform:scale(1.08)} 100%{transform:scale(1);opacity:1} }
+
+    .anim-pop { animation: popIn .3s cubic-bezier(.34,1.56,.64,1) both; }
+
+    /* ================================================================
+       RESPONSIVE ADJUSTMENTS (small phones)
+    ================================================================ */
+    @media (max-width: 420px) {
+      :root {
+        --cell-w:   44px;
+        --cell-h:   52px;
+        --carry-sz: 26px;
+        --col-gap:  6px;
+        --op-w:     34px;
+      }
+      .card         { padding: 26px 18px; }
+      .digit-cell,
+      .answer-input { font-size: 1.55rem; }
+      .op-sym       { font-size: 1.65rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════
+       HEADER
+  ═══════════════════════════════════════ -->
+  <header>
+    <h1>✏️ Math Practice</h1>
+    <p>Build your skills, one problem at a time!</p>
+  </header>
+
+  <!-- ═══════════════════════════════════════
+       SCREEN 1 — SETUP
+  ═══════════════════════════════════════ -->
+  <div class="card" id="setup-screen">
+
+    <!-- Operation -->
+    <div class="setup-section">
+      <label class="section-title">📐 Operation</label>
+      <div class="pill-group" id="grp-mode">
+        <button class="pill selected" data-val="addition">    ➕ Addition</button>
+        <button class="pill"          data-val="subtraction"> ➖ Subtraction</button>
+      </div>
+    </div>
+
+    <!-- Digit level -->
+    <div class="setup-section">
+      <label class="section-title">🎯 Difficulty</label>
+      <div class="pill-group" id="grp-digits">
+        <button class="pill selected" data-val="1">1-digit</button>
+        <button class="pill"          data-val="2">2-digit</button>
+        <button class="pill"          data-val="3">3-digit</button>
+      </div>
+    </div>
+
+    <!-- Question count -->
+    <div class="setup-section">
+      <label class="section-title">🔢 Questions per Round</label>
+      <div class="pill-group" id="grp-count">
+        <button class="pill selected" data-val="10">10</button>
+        <button class="pill"          data-val="20">20</button>
+        <button class="pill"          data-val="30">30</button>
+      </div>
+    </div>
+
+    <button class="btn-primary" id="btn-start">Start Practice 🚀</button>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       SCREEN 2 — GAME
+  ═══════════════════════════════════════ -->
+  <div class="card" id="game-screen">
+
+    <!-- Progress bar -->
+    <div class="progress-wrap">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+
+    <!-- Question counter & live score -->
+    <div class="meta-row">
+      <span id="q-label">Question 1 of 10</span>
+      <div class="score-badge">
+        <span><span class="dot dot-green"></span><span id="live-correct">0</span></span>
+        <span><span class="dot dot-red"></span><span id="live-wrong">0</span></span>
+      </div>
+    </div>
+
+    <!-- Column math problem — injected by JS -->
+    <div class="problem-wrap">
+      <div class="math-grid" id="math-grid"></div>
+    </div>
+
+    <!-- Feedback line -->
+    <div class="feedback-row" id="feedback-row"></div>
+
+    <!-- Check / Next button -->
+    <button class="btn-action" id="btn-submit">Check Answer ✓</button>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       SCREEN 3 — RESULTS
+  ═══════════════════════════════════════ -->
+  <div class="card" id="results-screen">
+
+    <span class="trophy" id="res-trophy">🏆</span>
+    <div  class="res-title" id="res-title">Well done!</div>
+    <div  class="res-sub"   id="res-sub">Here's your score:</div>
+
+    <!-- Accuracy ring -->
+    <div class="ring-wrap">
+      <div class="ring-container">
+        <svg viewBox="0 0 108 108" width="108" height="108">
+          <!-- Track -->
+          <circle cx="54" cy="54" r="46"
+                  fill="none" stroke="#e2e8ff" stroke-width="11" />
+          <!-- Animated fill -->
+          <circle cx="54" cy="54" r="46" id="ring-fill"
+                  fill="none" stroke="var(--primary)" stroke-width="11"
+                  stroke-linecap="round"
+                  stroke-dasharray="289.03"
+                  stroke-dashoffset="289.03"
+                  style="transition: stroke-dashoffset 1.1s cubic-bezier(.4,0,.2,1) .3s" />
+        </svg>
+        <span class="ring-pct" id="ring-pct">0%</span>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-grid">
+      <div class="stat-card span2">
+        <div class="stat-val" id="res-total">0</div>
+        <div class="stat-label">Total Questions</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-val" id="res-correct">0</div>
+        <div class="stat-label">✅ Correct</div>
+      </div>
+      <div class="stat-card red">
+        <div class="stat-val" id="res-wrong">0</div>
+        <div class="stat-label">❌ Incorrect</div>
+      </div>
+    </div>
+
+    <button class="btn-action"
+            id="btn-again"
+            style="background:var(--primary);box-shadow:0 6px 20px rgba(91,127,250,.35);">
+      Play Again 🔄
+    </button>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       JAVASCRIPT
+  ═══════════════════════════════════════ -->
+  <script>
+    /* ============================================================
+       1. AUDIO — Web Audio API  (no external files required)
+          Tones are synthesised on the fly; works offline & on
+          GitHub Pages without any extra assets.
+    ============================================================ */
+
+    let _audioCtx = null;
+
+    /** Lazily create (or resume) the AudioContext. */
+    function getAudioCtx() {
+      if (!_audioCtx) _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (_audioCtx.state === 'suspended') _audioCtx.resume();
+      return _audioCtx;
+    }
+
+    /**
+     * Play a sequence of sine-wave notes.
+     * @param {number[]} freqs   — array of Hz values
+     * @param {number}   spacing — seconds between note starts
+     * @param {string}   type    — OscillatorNode type
+     * @param {number}   vol     — peak gain
+     */
+    function playTones(freqs, spacing = 0.12, type = 'sine', vol = 0.22) {
+      try {
+        const ac = getAudioCtx();
+        freqs.forEach((freq, i) => {
+          const osc  = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.type = type;
+          osc.frequency.value = freq;
+          const t = ac.currentTime + i * spacing;
+          gain.gain.setValueAtTime(0, t);
+          gain.gain.linearRampToValueAtTime(vol, t + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+          osc.start(t);
+          osc.stop(t + 0.4);
+        });
+      } catch (e) { /* Audio blocked — silently ignore */ }
+    }
+
+    /** Ascending chime for a correct answer. */
+    function playCorrect() { playTones([523.25, 659.25, 783.99], 0.13, 'sine',     0.22); }
+
+    /** Descending buzz for a wrong answer. */
+    function playWrong()   { playTones([330, 262],               0.16, 'sawtooth', 0.15); }
+
+
+    /* ============================================================
+       2. GAME STATE
+          Single object holds all mutable game data so there is no
+          scattered global state.
+    ============================================================ */
+    const state = {
+      mode:         'addition', // 'addition' | 'subtraction'
+      digits:       1,          // 1 | 2 | 3
+      total:        10,         // questions per round
+      current:      0,          // 0-based question index
+      correct:      0,
+      wrong:        0,
+      answered:     false,      // has this question been submitted?
+
+      // Current problem
+      numA:         0,
+      numB:         0,
+      answer:       0,
+      cols:         0,          // number of digit columns in the layout
+
+      // DOM references rebuilt each question
+      answerInputs: [],         // ordered left-to-right
+      carryInputs:  [],         // ordered left-to-right
+    };
+
+
+    /* ============================================================
+       3. SETUP SCREEN — pill group selection
+    ============================================================ */
+
+    /**
+     * Wire up a pill group so exactly one pill is "selected" at a time.
+     * Stores the chosen value (string or parsed int) in state[key].
+     *
+     * @param {string}  groupId   — id of the .pill-group container
+     * @param {string}  key       — property name on `state`
+     * @param {boolean} asInt     — parse value as integer?
+     */
+    function initPillGroup(groupId, key, asInt) {
+      const group = document.getElementById(groupId);
+      group.addEventListener('click', e => {
+        const pill = e.target.closest('.pill');
+        if (!pill) return;
+        group.querySelectorAll('.pill').forEach(p => p.classList.remove('selected'));
+        pill.classList.add('selected');
+        state[key] = asInt ? parseInt(pill.dataset.val, 10) : pill.dataset.val;
+      });
+    }
+
+    initPillGroup('grp-mode',   'mode',   false);
+    initPillGroup('grp-digits', 'digits', true);
+    initPillGroup('grp-count',  'total',  true);
+
+    document.getElementById('btn-start').addEventListener('click', startGame);
+
+
+    /* ============================================================
+       4. NUMBER GENERATION
+    ============================================================ */
+
+    /** Return a random integer in [min, max] inclusive. */
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    /**
+     * Generate a pair of operands and the correct answer.
+     * For subtraction, numA >= numB is guaranteed.
+     *
+     * @param {number} digits — 1 | 2 | 3
+     * @param {string} mode   — 'addition' | 'subtraction'
+     * @returns {{ numA, numB, answer }}
+     */
+    function generateProblem(digits, mode) {
+      const lo = digits === 1 ? 1 : Math.pow(10, digits - 1);
+      const hi = Math.pow(10, digits) - 1;
+
+      let a = randInt(lo, hi);
+      let b = randInt(lo, hi);
+
+      if (mode === 'subtraction' && a < b) { [a, b] = [b, a]; }
+
+      return {
+        numA:   a,
+        numB:   b,
+        answer: mode === 'addition' ? a + b : a - b,
+      };
+    }
+
+
+    /* ============================================================
+       5. BUILD THE COLUMN-MATH GRID
+          ─────────────────────────────────────────────────────────
+          Layout rows (all share one CSS Grid):
+            Row 1 — carry inputs        (circles above each column)
+            Row 2 — top operand (numA)
+            Row 3 — operator + numB
+            Row 4 — horizontal rule
+            Row 5 — answer inputs
+
+          The grid has (1 + cols) columns:
+            Column 1 = operator column (--op-w)
+            Columns 2…N+1 = digit columns (--cell-w each)
+
+          We place every element with explicit grid-column so that
+          each digit/answer/carry lines up in exactly the same
+          column track — perfect vertical alignment guaranteed.
+    ============================================================ */
+
+    /**
+     * Render the math problem into #math-grid.
+     * Rebuilds the grid completely for each new question.
+     */
+    function buildGrid(numA, numB, answer, mode) {
+      const grid = document.getElementById('math-grid');
+      grid.innerHTML = '';
+
+      // Determine how many digit columns we need
+      const cols = Math.max(
+        String(numA).length,
+        String(numB).length,
+        String(answer).length
+      );
+      state.cols = cols;
+
+      // Tell CSS how many columns the grid has
+      grid.style.setProperty('--cols', cols);
+
+      // Pad all numbers to `cols` digits (leading spaces/zeros for alignment)
+      const pA   = String(numA).padStart(cols, ' ');
+      const pB   = String(numB).padStart(cols, ' ');
+
+      state.answerInputs = [];
+      state.carryInputs  = [];
+
+      /* ── ROW 1: Carry inputs ──────────────────────────────── */
+      // Operator-column spacer
+      const carryOp = el('div', 'carry-op-spacer');
+      carryOp.style.gridColumn = '1';
+      carryOp.style.gridRow    = '1';
+      grid.appendChild(carryOp);
+
+      for (let c = 0; c < cols; c++) {
+        const inp = el('input', 'carry-input');
+        inp.type      = 'text';
+        inp.inputMode = 'numeric';
+        inp.maxLength = 1;
+        inp.setAttribute('autocomplete', 'off');
+        inp.setAttribute('aria-label', `Carry for column ${c + 1}`);
+        inp.style.gridColumn = String(c + 2); // col 2…cols+1
+        inp.style.gridRow    = '1';
+
+        // Carry keyboard: digits only, auto-advance, backspace
+        inp.addEventListener('keydown', e => handleCarryKeydown(e, c));
+        inp.addEventListener('input',   () => {
+          inp.value = inp.value.replace(/\D/g, '').slice(-1);
+        });
+
+        grid.appendChild(inp);
+        state.carryInputs.push(inp);
+      }
+
+      /* ── ROW 2: Top operand (numA) ───────────────────────── */
+      const opSpacerA = el('div', 'op-spacer');
+      opSpacerA.style.gridColumn = '1';
+      opSpacerA.style.gridRow    = '2';
+      grid.appendChild(opSpacerA);
+
+      for (let c = 0; c < cols; c++) {
+        const ch   = pA[c];
+        const cell = el('div', ch === ' ' ? 'digit-cell empty' : 'digit-cell');
+        cell.textContent       = ch === ' ' ? '' : ch;
+        cell.style.gridColumn  = String(c + 2);
+        cell.style.gridRow     = '2';
+        grid.appendChild(cell);
+      }
+
+      /* ── ROW 3: Operator + bottom operand (numB) ─────────── */
+      const opSymEl = el('div', 'op-sym');
+      opSymEl.textContent    = mode === 'addition' ? '+' : '−';
+      opSymEl.style.gridColumn = '1';
+      opSymEl.style.gridRow    = '3';
+      grid.appendChild(opSymEl);
+
+      for (let c = 0; c < cols; c++) {
+        const ch   = pB[c];
+        const cell = el('div', ch === ' ' ? 'digit-cell empty' : 'digit-cell');
+        cell.textContent       = ch === ' ' ? '' : ch;
+        cell.style.gridColumn  = String(c + 2);
+        cell.style.gridRow     = '3';
+        grid.appendChild(cell);
+      }
+
+      /* ── ROW 4: Divider rule ──────────────────────────────── */
+      const rule = el('hr', 'math-rule');
+      rule.style.gridColumn = '1 / -1';
+      rule.style.gridRow    = '4';
+      grid.appendChild(rule);
+
+      /* ── ROW 5: Answer inputs ─────────────────────────────── */
+      const ansOpSpacer = el('div', 'ans-op-spacer');
+      ansOpSpacer.style.gridColumn = '1';
+      ansOpSpacer.style.gridRow    = '5';
+      grid.appendChild(ansOpSpacer);
+
+      for (let c = 0; c < cols; c++) {
+        const inp = el('input', 'answer-input');
+        inp.type      = 'text';
+        inp.inputMode = 'numeric';
+        inp.maxLength = 1;
+        inp.setAttribute('autocomplete', 'off');
+        inp.setAttribute('aria-label', `Answer digit ${c + 1} of ${cols}`);
+        inp.style.gridColumn = String(c + 2);
+        inp.style.gridRow    = '5';
+
+        inp.addEventListener('keydown', e => handleAnswerKeydown(e, c));
+        inp.addEventListener('input',   () => handleAnswerInput(inp, c));
+
+        grid.appendChild(inp);
+        state.answerInputs.push(inp);
+      }
+
+      // Focus the leftmost answer box
+      state.answerInputs[0].focus();
+    }
+
+
+    /* ============================================================
+       6. KEYBOARD HANDLERS
+    ============================================================ */
+
+    /**
+     * Keydown for answer input boxes.
+     * - Digits: accept, auto-advance right
+     * - Backspace: clear current cell; if already empty, move left
+     * - ArrowLeft / ArrowRight: navigate between cells
+     * - Enter: submit
+     */
+    function handleAnswerKeydown(e, idx) {
+      if (state.answered) { e.preventDefault(); return; }
+
+      const inputs = state.answerInputs;
+
+      switch (e.key) {
+        case 'Backspace':
+          e.preventDefault();
+          if (inputs[idx].value !== '') {
+            inputs[idx].value = '';
+          } else if (idx > 0) {
+            inputs[idx - 1].value = '';
+            inputs[idx - 1].focus();
+          }
+          break;
+        case 'ArrowLeft':
+          e.preventDefault();
+          if (idx > 0) inputs[idx - 1].focus();
+          break;
+        case 'ArrowRight':
+          e.preventDefault();
+          if (idx < inputs.length - 1) inputs[idx + 1].focus();
+          break;
+        case 'Enter':
+          document.getElementById('btn-submit').click();
+          break;
+        default:
+          // Block non-digit keys (letters, symbols, etc.)
+          if (!/^\d$/.test(e.key) && !['Tab'].includes(e.key)) {
+            e.preventDefault();
+          }
+      }
+    }
+
+    /**
+     * Input event for answer boxes: strip non-digits, keep last char,
+     * auto-advance to the next cell.
+     */
+    function handleAnswerInput(inp, idx) {
+      if (state.answered) { inp.value = ''; return; }
+      inp.value = inp.value.replace(/\D/g, '').slice(-1);
+      if (inp.value !== '' && idx < state.answerInputs.length - 1) {
+        state.answerInputs[idx + 1].focus();
+      }
+    }
+
+    /**
+     * Keydown for carry input circles.
+     * Same navigation as answer boxes but carries are optional —
+     * pressing Enter/Tab moves to the answer row.
+     */
+    function handleCarryKeydown(e, idx) {
+      const carries = state.carryInputs;
+      switch (e.key) {
+        case 'Backspace':
+          if (carries[idx].value !== '') {
+            carries[idx].value = '';
+            e.preventDefault();
+          } else if (idx > 0) {
+            carries[idx - 1].focus();
+            e.preventDefault();
+          }
+          break;
+        case 'ArrowLeft':
+          e.preventDefault();
+          if (idx > 0) carries[idx - 1].focus();
+          break;
+        case 'ArrowRight':
+          e.preventDefault();
+          if (idx < carries.length - 1) carries[idx + 1].focus();
+          break;
+        case 'Enter':
+          // Jump to first answer box
+          state.answerInputs[0].focus();
+          e.preventDefault();
+          break;
+        default:
+          if (!/^\d$/.test(e.key) && !['Tab', 'Shift'].includes(e.key)) {
+            e.preventDefault();
+          }
+      }
+    }
+
+
+    /* ============================================================
+       7. ANSWER EVALUATION
+    ============================================================ */
+
+    /**
+     * Read the answer input boxes left-to-right, treating blank
+     * cells as '0', and return the integer value.
+     */
+    function getTypedAnswer() {
+      const str = state.answerInputs.map(inp => inp.value || '0').join('');
+      return parseInt(str, 10);
+    }
+
+    /**
+     * Apply correct / wrong CSS classes to all answer boxes.
+     */
+    function colourAnswerBoxes(isCorrect) {
+      const cls = isCorrect ? 'state-correct' : 'state-wrong';
+      state.answerInputs.forEach(inp => {
+        inp.classList.remove('state-correct', 'state-wrong');
+        inp.classList.add(cls);
+      });
+    }
+
+    /**
+     * Display the feedback message below the problem.
+     */
+    function showFeedback(isCorrect) {
+      const row = document.getElementById('feedback-row');
+      if (isCorrect) {
+        const msgs = ['Great job! 🎉', 'Correct! ⭐', 'You got it! 🌟', 'Awesome! 🚀', 'Perfect! ✨', 'Brilliant! 💫'];
+        row.textContent = msgs[randInt(0, msgs.length - 1)];
+        row.className   = 'feedback-row correct anim-pop';
+      } else {
+        row.innerHTML = `❌ The answer was <strong>${state.answer}</strong>`;
+        row.className = 'feedback-row wrong anim-pop';
+      }
+    }
+
+
+    /* ============================================================
+       8. GAME FLOW
+    ============================================================ */
+
+    /** Load and display the current question. */
+    function loadQuestion() {
+      state.answered = false;
+
+      const { numA, numB, answer } = generateProblem(state.digits, state.mode);
+      state.numA   = numA;
+      state.numB   = numB;
+      state.answer = answer;
+
+      // Progress bar & counter
+      const qNum = state.current + 1;
+      document.getElementById('q-label').textContent       = `Question ${qNum} of ${state.total}`;
+      document.getElementById('progress-fill').style.width = `${(state.current / state.total) * 100}%`;
+
+      // Clear feedback
+      const fb = document.getElementById('feedback-row');
+      fb.textContent = '';
+      fb.className   = 'feedback-row';
+
+      // Build the math grid
+      buildGrid(numA, numB, answer, state.mode);
+
+      // Reset submit button
+      const btn = document.getElementById('btn-submit');
+      btn.textContent = 'Check Answer ✓';
+      btn.disabled    = false;
+    }
+
+    /** Submit or advance — the single button toggles between two modes. */
+    document.getElementById('btn-submit').addEventListener('click', () => {
+      if (!state.answered) {
+        /* ── SUBMIT ──────────────────────────────────────────── */
+        const typed     = getTypedAnswer();
+        const isCorrect = typed === state.answer;
+
+        state.answered = true;
+
+        colourAnswerBoxes(isCorrect);
+        if (isCorrect) {
+          state.correct++;
+          document.getElementById('live-correct').textContent = state.correct;
+          playCorrect();
+        } else {
+          state.wrong++;
+          document.getElementById('live-wrong').textContent = state.wrong;
+          playWrong();
+        }
+
+        showFeedback(isCorrect);
+
+        const isLast = state.current >= state.total - 1;
+        const btn    = document.getElementById('btn-submit');
+        btn.textContent = isLast ? 'See Results 🏆' : 'Next Question →';
+
+      } else {
+        /* ── ADVANCE ─────────────────────────────────────────── */
+        state.current++;
+        if (state.current >= state.total) {
+          showResults();
+        } else {
+          loadQuestion();
+        }
+      }
+    });
+
+    /** Kick off a new game round. */
+    function startGame() {
+      state.current = 0;
+      state.correct = 0;
+      state.wrong   = 0;
+      document.getElementById('live-correct').textContent = '0';
+      document.getElementById('live-wrong').textContent   = '0';
+
+      showScreen('game-screen');
+      loadQuestion();
+    }
+
+
+    /* ============================================================
+       9. RESULTS SCREEN
+    ============================================================ */
+
+    function showResults() {
+      showScreen('results-screen');
+
+      const pct = Math.round((state.correct / state.total) * 100);
+
+      // Emoji & message based on score
+      let trophy, title, sub;
+      if      (pct === 100) { trophy = '🥇'; title = 'Perfect Score!';  sub = 'You got every single one right!'; }
+      else if (pct >= 80)   { trophy = '🏆'; title = 'Well done!';      sub = "You're really getting the hang of it!"; }
+      else if (pct >= 60)   { trophy = '⭐'; title = 'Good effort!';    sub = "Keep practising — you'll ace it!"; }
+      else                  { trophy = '💪'; title = 'Keep going!';     sub = 'Practice makes perfect!'; }
+
+      document.getElementById('res-trophy').textContent  = trophy;
+      document.getElementById('res-title').textContent   = title;
+      document.getElementById('res-sub').textContent     = sub;
+      document.getElementById('res-total').textContent   = state.total;
+      document.getElementById('res-correct').textContent = state.correct;
+      document.getElementById('res-wrong').textContent   = state.wrong;
+      document.getElementById('ring-pct').textContent    = pct + '%';
+
+      // Animate the SVG accuracy ring
+      // Circumference of r=46 circle: 2 * π * 46 ≈ 289.03
+      const C      = 289.03;
+      const offset = C - (pct / 100) * C;
+      document.getElementById('ring-fill').style.strokeDashoffset = offset;
+    }
+
+    document.getElementById('btn-again').addEventListener('click', () => {
+      showScreen('setup-screen');
+    });
+
+
+    /* ============================================================
+       10. UTILITY HELPERS
+    ============================================================ */
+
+    /**
+     * Show one screen, hide the others.
+     * @param {string} id — element id to show
+     */
+    function showScreen(id) {
+      ['setup-screen', 'game-screen', 'results-screen'].forEach(sid => {
+        document.getElementById(sid).style.display = sid === id ? 'block' : 'none';
+      });
+    }
+
+    /**
+     * Shorthand to create a DOM element with a class name.
+     * @param {string} tag
+     * @param {string} className
+     * @returns {HTMLElement}
+     */
+    function el(tag, className) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      return node;
+    }
+
+  </script>
+</body>
+</html>
